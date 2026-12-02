@@ -8,6 +8,7 @@ from decorators.request_log import request_log
 from dataclasses import asdict
 from singleton.requests import Requests
 from models.const import ACTIVITY_FOR_API, LIFESTYLE_ACTIVITY
+from adapters.macros import MacrosAdapter, MacrosAPIError
 
 from factories.records import (
     create_log_request,
@@ -512,29 +513,9 @@ def _daily_targets():
         if weekly_calories >= band["min_calories_per_week"]:
             level = name
 
-    api_activity = ACTIVITY_FOR_API[level]
-    query = urllib.parse.urlencode(
-        {
-            "age": user["age"],
-            "gender": gender,
-            "weight_kg": user["weight_kg"],
-            "height_cm": user["height_cm"],
-            "activity": api_activity,
-            "goal": user["goal"],
-        }
-    )
-    url = "https://calorieapiadmin.com/api/v1/public/calc/macros?" + query
-    print("calling", url)
-
     try:
-        outgoing = urllib.request.Request(
-            url, headers={"User-Agent": "calorie-lab/1.0"}
-        )
-        remote = urllib.request.urlopen(outgoing, timeout=10)
-        payload = json.loads(remote.read().decode())
-        remote.close()
-    except Exception as err:
-        print("macros api failed", err)
+        payload = MacrosAdapter().get_daily_targets(user, level)
+    except MacrosAPIError:
         return jsonify({"error": "could not load daily targets"}), 502
 
     return jsonify(
@@ -543,13 +524,9 @@ def _daily_targets():
             "calories_burned": total,
             "weekly_calories": weekly_calories,
             "activity_level": level,
-            "activity": api_activity,
+            "activity": ACTIVITY_FOR_API[level],
             "daily_targets": payload.get("daily_targets"),
             "bmr": payload.get("bmr"),
             "tdee": payload.get("tdee"),
         }
     )
-
-
-if __name__ == "__main__":
-    app.run(debug=True, port=5000)
