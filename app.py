@@ -8,6 +8,8 @@ from decorators.request_log import request_log
 from dataclasses import asdict
 from singleton.requests import Requests
 from models.const import ACTIVITY_FOR_API, LIFESTYLE_ACTIVITY
+from adapters.macros import MacrosAdapter, MacrosAPIError
+from adapters.database import DatabaseAdapter
 
 from factories.records import (
     create_log_request,
@@ -23,6 +25,7 @@ from factories.records import (
     create_weekly_goal_records
 )
 app = Flask(__name__)
+database = DatabaseAdapter()
 
 # Weekly calories burned while keeping the same body weight, adults age 19+.
 # min is the oldest age group, max is ages 19-30, daily figure times 7.
@@ -268,9 +271,8 @@ def _add_activity():
     if calories_per_60_min == int(calories_per_60_min):
         calories_per_60_min = int(calories_per_60_min)
 
-    activities_file = open("data/activities.json", "r")
-    activities = json.loads(activities_file.read())
-    activities_file.close()
+
+    activities = database.read("data/activities.json")
 
     for row in activities:
         if row["name"] == name:
@@ -279,9 +281,7 @@ def _add_activity():
     entry = {"name": name, "calories_per_60_min": calories_per_60_min}
     activities.append(entry)
 
-    out = open("data/activities.json", "w")
-    out.write(json.dumps(activities, indent=2))
-    out.close()
+    database.write("data/activities.json", activities)
 
     print("saved activity", entry)
     return jsonify(entry), 201
@@ -308,9 +308,8 @@ def _calories():
         return jsonify({"error": "period must be day, week or month"}), 400
 
     try:
-        logs_file = open("data/logs.json", "r")
-        logs = json.loads(logs_file.read())
-        logs_file.close()
+        logs = database.read("data/logs.json")
+
     except Exception as err:
         print("could not read logs", err)
         logs = []
@@ -322,9 +321,7 @@ def _calories():
         if when < start or when > now:
             continue
 
-        activities_file = open("data/activities.json", "r")
-        activities = json.loads(activities_file.read())
-        activities_file.close()
+        activities = database.read("data/activities.json")
 
         per_hour = None
         for row in activities:
@@ -419,9 +416,7 @@ def _save_user():
         "goal": goal,
     }
 
-    out = open("data/user.json", "w")
-    out.write(json.dumps(saved, indent=2))
-    out.close()
+    database.write("data/user.json", saved)
 
     print("saved user", saved)
     return jsonify(saved), 200
@@ -448,9 +443,8 @@ def _daily_targets():
         return jsonify({"error": "period must be day, week or month"}), 400
 
     try:
-        user_file = open("data/user.json", "r")
-        user = json.loads(user_file.read())
-        user_file.close()
+        user = database.read("data/user.json")
+
     except Exception as err:
         print("could not read user", err)
         return jsonify({"error": "user is not saved"}), 400
@@ -469,9 +463,8 @@ def _daily_targets():
         return jsonify({"error": "saved user gender is not supported"}), 400
 
     try:
-        logs_file = open("data/logs.json", "r")
-        logs = json.loads(logs_file.read())
-        logs_file.close()
+        logs = database.read("data/logs.json")
+
     except Exception as err:
         print("could not read logs", err)
         logs = []
@@ -482,9 +475,7 @@ def _daily_targets():
         if when < start or when > now:
             continue
 
-        activities_file = open("data/activities.json", "r")
-        activities = json.loads(activities_file.read())
-        activities_file.close()
+        activities = database.read("data/activities.json")
 
         per_hour = None
         for row in activities:
@@ -512,29 +503,9 @@ def _daily_targets():
         if weekly_calories >= band["min_calories_per_week"]:
             level = name
 
-    api_activity = ACTIVITY_FOR_API[level]
-    query = urllib.parse.urlencode(
-        {
-            "age": user["age"],
-            "gender": gender,
-            "weight_kg": user["weight_kg"],
-            "height_cm": user["height_cm"],
-            "activity": api_activity,
-            "goal": user["goal"],
-        }
-    )
-    url = "https://calorieapiadmin.com/api/v1/public/calc/macros?" + query
-    print("calling", url)
-
     try:
-        outgoing = urllib.request.Request(
-            url, headers={"User-Agent": "calorie-lab/1.0"}
-        )
-        remote = urllib.request.urlopen(outgoing, timeout=10)
-        payload = json.loads(remote.read().decode())
-        remote.close()
-    except Exception as err:
-        print("macros api failed", err)
+        payload = MacrosAdapter().get_daily_targets(user, level)
+    except MacrosAPIError:
         return jsonify({"error": "could not load daily targets"}), 502
 
     return jsonify(
@@ -543,13 +514,9 @@ def _daily_targets():
             "calories_burned": total,
             "weekly_calories": weekly_calories,
             "activity_level": level,
-            "activity": api_activity,
+            "activity": ACTIVITY_FOR_API[level],
             "daily_targets": payload.get("daily_targets"),
             "bmr": payload.get("bmr"),
             "tdee": payload.get("tdee"),
         }
     )
-
-
-if __name__ == "__main__":
-    app.run(debug=True, port=5000)
