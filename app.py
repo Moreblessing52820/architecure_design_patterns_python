@@ -10,6 +10,7 @@ from singleton.requests import Requests
 from models.const import ACTIVITY_FOR_API, LIFESTYLE_ACTIVITY
 from adapters.macros import MacrosAdapter, MacrosAPIError
 from adapters.database import DatabaseAdapter
+from facades.data_targets import DataTargetFacade
 
 from factories.records import (
     create_log_request,
@@ -425,7 +426,9 @@ def _save_user():
 @app.route("/targets", methods=["GET"])
 @request_log
 def daily_targets():
-    return _daily_targets()
+    facade = DataTargetFacade()
+    result, status = facade.get_targets(request.args.get("period"))
+    return jsonify(result), status
 
 
 def _daily_targets():

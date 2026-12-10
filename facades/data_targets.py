@@ -5,7 +5,7 @@ from adapters.macros import MacrosAdapter, MacrosAPIError
 from models.const import LIFESTYLE_ACTIVITY, ACTIVITY_FOR_API
 
 
-class DataTargetsFacade:
+class DataTargetFacade:
 
     def __init__(self):
         self.database = DatabaseAdapter()
@@ -29,6 +29,9 @@ class DataTargetsFacade:
         except Exception:
             return {"error": "user is not saved"}, 400
 
+        if user is None:
+            return {"error": "user is not saved"}, 400
+
         if (
             "age" not in user
             or "gender" not in user
@@ -46,6 +49,7 @@ class DataTargetsFacade:
             logs = self.database.read("data/logs.json")
         except Exception:
             logs = []
+        
 
         activities = self.database.read("data/activities.json")
 

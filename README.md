@@ -20,17 +20,44 @@ Together, this is a small activity log that connects what you did with what you 
 
 This diagram shows how request logging and request statistics are handled using the Decorator and Singleton patterns
 
+## Current architecture
+
+Every route goes through `request_log`, which updates one `Requests` object. `GET /stats` reads that same object.
+
 ```mermaid
 flowchart TB
-    client[HTTP client] --> wrapper["request_log decorator"]
-    wrapper --> counter["Requests Singleton"]
+    client[HTTP client] --> wrapper["decorators/request_log.py"]
+    wrapper --> counter["singleton/requests.py"]
 
+    wrapper --> get_activities[GET /activities]
+    wrapper --> post_activities[POST /activities]
+    wrapper --> post_log[POST /log]
+    wrapper --> undo[POST /log/undo]
+    wrapper --> get_notices[GET /notices]
+    wrapper --> get_calories[GET /calories]
+    wrapper --> post_user[POST /user]
     wrapper --> stats[GET /stats]
+    wrapper --> targets[GET /targets]
+
     stats --> counter
 
-    wrapper --> targets[GET /targets]
-    targets --> logs[(logs.json)]
-    targets --> user[(user.json)]
+    get_activities --> activities[(activities.json)]
+    post_activities --> activities
+    post_log --> activities
+    get_calories --> activities
+    targets --> activities
+
+    post_log --> logs[(logs.json)]
+    undo --> logs
+    get_calories --> logs
+    targets --> logs
+
+    post_log --> notices[(notices.json)]
+    get_notices --> notices
+
+    post_user --> user[(user.json)]
+    targets --> user
+
     targets --> LIFESTYLE_ACTIVITY
     LIFESTYLE_ACTIVITY --> ACTIVITY_FOR_API
     ACTIVITY_FOR_API --> macros[macros API]
