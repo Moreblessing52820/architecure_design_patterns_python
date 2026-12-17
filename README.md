@@ -41,26 +41,40 @@ flowchart TB
 
     stats --> counter
 
-    get_activities --> activities[(activities.json)]
-    post_activities --> activities
-    post_log --> activities
-    get_calories --> activities
-    targets --> activities
+    post_log --> business_rules["BusinessRulesService"]
+    undo --> business_rules
+    get_calories --> business_rules
+    targets --> business_rules
 
-    post_log --> logs[(logs.json)]
-    undo --> logs
-    get_calories --> logs
-    targets --> logs
+    business_rules --> strategies["Period strategies"]
+    strategies --> day["DayPeriodStrategy"]
+    strategies --> week["WeekPeriodStrategy"]
+    strategies --> month["MonthPeriodStrategy"]
 
-    post_log --> notices[(notices.json)]
-    get_notices --> notices
+    business_rules --> log_command["LogSessionCommand"]
+    business_rules --> undo_command["UndoLogCommand"]
+    business_rules --> LIFESTYLE_ACTIVITY
 
-    post_user --> user[(user.json)]
-    targets --> user
+    get_activities --> facade["DataTargetFacade"]
+    post_activities --> facade
+    post_log --> facade
+    undo --> facade
+    get_notices --> facade
+    get_calories --> facade
+    post_user --> facade
+    targets --> facade
 
-    targets --> LIFESTYLE_ACTIVITY
-    LIFESTYLE_ACTIVITY --> ACTIVITY_FOR_API
-    ACTIVITY_FOR_API --> macros[macros API]
+    facade --> database["DatabaseAdapter"]
+    facade --> macros_adapter["MacrosAdapter"]
+    macros_adapter --> macros[macros API]
+
+    database --> activities[(activities.json)]
+    database --> logs[(logs.json)]
+    database --> notices[(notices.json)]
+    database --> user[(user.json)]
+
+    get_calories --> builder["CaloriesResponseBuilder"]
+    factories["factories/records.py"] --> models["models/data.py"]
 ```
 
 ## What it does
