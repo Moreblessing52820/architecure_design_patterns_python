@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from models.enums import Period
 
 
 @dataclass
@@ -42,14 +43,24 @@ class ActivityRecord:
 
 @dataclass
 class ActivityLogged:
+    event: str
     type: str
-    minutes: int
+    minutes: object
     calories: int
     at: str
 
 
 @dataclass
 class WeeklyGoalReached:
+    event: str
     calories: int
     goal: int
     at: str
+
+@dataclass
+class UserRecord:
+    age: object
+    gender: object
+    weight_kg: object
+    height_cm: object
+    goal: object
