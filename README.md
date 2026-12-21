@@ -20,20 +20,61 @@ Together, this is a small activity log that connects what you did with what you 
 
 This diagram shows how request logging and request statistics are handled using the Decorator and Singleton patterns
 
+## Current architecture
+
+Every route goes through `request_log`, which updates one `Requests` object. `GET /stats` reads that same object.
+
 ```mermaid
 flowchart TB
-    client[HTTP client] --> wrapper["request_log decorator"]
-    wrapper --> counter["Requests Singleton"]
+    client[HTTP client] --> wrapper["decorators/request_log.py"]
+    wrapper --> counter["singleton/requests.py"]
 
+    wrapper --> get_activities[GET /activities]
+    wrapper --> post_activities[POST /activities]
+    wrapper --> post_log[POST /log]
+    wrapper --> undo[POST /log/undo]
+    wrapper --> get_notices[GET /notices]
+    wrapper --> get_calories[GET /calories]
+    wrapper --> post_user[POST /user]
     wrapper --> stats[GET /stats]
+    wrapper --> targets[GET /targets]
+
     stats --> counter
 
-    wrapper --> targets[GET /targets]
-    targets --> logs[(logs.json)]
-    targets --> user[(user.json)]
-    targets --> LIFESTYLE_ACTIVITY
-    LIFESTYLE_ACTIVITY --> ACTIVITY_FOR_API
-    ACTIVITY_FOR_API --> macros[macros API]
+    post_log --> business_rules["BusinessRulesService"]
+    undo --> business_rules
+    get_calories --> business_rules
+    targets --> business_rules
+
+    business_rules --> strategies["Period strategies"]
+    strategies --> day["DayPeriodStrategy"]
+    strategies --> week["WeekPeriodStrategy"]
+    strategies --> month["MonthPeriodStrategy"]
+
+    business_rules --> log_command["LogSessionCommand"]
+    business_rules --> undo_command["UndoLogCommand"]
+    business_rules --> LIFESTYLE_ACTIVITY
+
+    get_activities --> facade["DataTargetFacade"]
+    post_activities --> facade
+    post_log --> facade
+    undo --> facade
+    get_notices --> facade
+    get_calories --> facade
+    post_user --> facade
+    targets --> facade
+
+    facade --> database["DatabaseAdapter"]
+    facade --> macros_adapter["MacrosAdapter"]
+    macros_adapter --> macros[macros API]
+
+    database --> activities[(activities.json)]
+    database --> logs[(logs.json)]
+    database --> notices[(notices.json)]
+    database --> user[(user.json)]
+
+    get_calories --> builder["CaloriesResponseBuilder"]
+    factories["factories/records.py"] --> models["models/data.py"]
 ```
 
 ## What it does
